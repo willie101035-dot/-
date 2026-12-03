@@ -24,23 +24,6 @@ CPU 另外透過 AXI 讀取 LED 計數，在 UART 終端機顯示計數值與中
 | GIC 中斷編號 | `61` |
 | 程式記憶體配置 | `ps7_ram_0` |
 
-### breakdown
-
-#### first layer：PS／PL 系統架構
-
-```mermaid
-flowchart LR
-    BTN["中央按鈕 BTNC"] --> IP["PL：led_counter"]
-    CLK["PS FCLK_CLK0<br/>100 MHz"] --> IP
-    RST["Processor System Reset"] --> IP
-    IP --> LED["4-bit LED"]
-
-    CPU["PS：Cortex-A9 CPU #0"] -->|"AXI 讀寫"| AXI["AXI Interconnect"]
-    AXI -->|"S00_AXI"| IP
-    IP -->|"interrupt → IRQ_F2P"| GIC["PS：GIC"]
-    GIC -->|"IRQ"| CPU
-    CPU -->|"UART 輸出"| PC["電腦終端機"]
-```
 
 AXI 與中斷線具有不同用途：
 
@@ -51,57 +34,13 @@ AXI 與中斷線具有不同用途：
 | IP → IRQ_F2P → GIC | 通知 CPU 有按鈕事件 |
 | CPU → UART → 電腦 | 顯示 LED 讀回值與中斷訊息 |
 
-#### second layer：IP 頂層
-
-##### `led_counter_v1_0.v`
-
-此檔案負責 IP 外部介面與內部模組的連接，將時脈參數、按鈕、LED、中斷及 AXI 訊號傳入內部模組。
-
-```mermaid
-flowchart TB
-    TOP["led_counter_v1_0"]
-    TOP --> PARAM["CLK_FREQ_HZ<br/>預設 100000000"]
-    TOP --> PORT["btn、led、interrupt"]
-    TOP --> AXIP["S00_AXI"]
-    PARAM --> CORE["led_counter_v1_0_S00_AXI"]
-    PORT --> CORE
-    AXIP --> CORE
-```
-
-#### bottom layer：IP 功能邏輯
-
-##### `led_counter_v1_0_S00_AXI.v`
-
-```mermaid
-flowchart TB
-    BTN["btn"] --> SYNC["兩級同步<br/>btn_meta、btn_sync"]
-    SYNC --> DB["20 ms 防彈跳<br/>btn_stable"]
-    DB --> EDGE["按下事件偵測<br/>button_press"]
-    EDGE --> IRQ["中斷保存<br/>irq_pending"]
-    IRQ --> OUT["interrupt"]
-
-    CLK["100 MHz"] --> TIMER["一秒計時<br/>second_count"]
-    TIMER --> CNT["4-bit 計數<br/>led_count"]
-    CNT --> LED["led"]
-
-    WRITE["AXI 寫入<br/>位址與資料暫存"] --> CMD["reset_command"]
-    CMD -->|"歸零"| TIMER
-    CMD -->|"歸零"| CNT
-    CMD -->|"清除"| IRQ
-
-    CNT --> READ["AXI 讀取資料選擇"]
-    IRQ --> READ
-    DB --> READ
-    READ --> RDATA["S_AXI_RDATA"]
-```
-
 ### AOV 圖
 
 以下表示一次按鈕中斷的處理順序；LED 計數與 CPU 主迴圈會持續獨立執行。
 
 ```mermaid
 flowchart TD
-    A["開始：下載 bitstream"] --> B["PL 開始計時與 LED 計數"]
+    A["start"] --> B["PL 開始計時與 LED 計數"]
     B --> C["CPU 啟動，寫入初始歸零命令"]
     C --> D["初始化 GIC、註冊處理函式並開啟 IRQ"]
     D --> E["使用者按下 BTNC"]
