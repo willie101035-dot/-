@@ -465,4 +465,3 @@ AWVALID 與 AWREADY 同時為 1 時，記錄 AWID 到 BID；ARVALID 與 ARREADY 
 ## 驗證說明
 
 使用範例為介面功能示意，非此次重新執行的測試。先前 ModelSim portable small 整合測試已通過 39,984 筆 DDR 讀取及 256 筆 INT32 寫入比對（197,051 cycles，0 errors、0 warnings）。此結果不代表完整影像或實體板卡驗證。
-
