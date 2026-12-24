@@ -1,3 +1,4 @@
+```vhdl
 `timescale 1ns/1ps
 // One group: 8 filters x 147 signed INT8 weights = 1176 bytes.
 // Load 294 little-endian words from AXI reader, in OIHW order.
@@ -32,3 +33,4 @@ module c147_board_conv_weight_group_buf (
         end
     end
 endmodule
+```
