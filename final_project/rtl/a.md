@@ -43,16 +43,16 @@ flowchart TD
     S --> C["資料準備"]
     S --> D["卷積運算"]
     S --> E["結果寫回"]
-    A --> A1["頂層模組"]
-    A --> A2["控制暫存器"]
-    A --> A3["Integrated 控制器"]
-    A --> A4["板級轉接"]
-    A --> A5["輔助訊號"]
-    B --> B1["DDR Reader"]
-    C --> C1["Image Bank"]
-    C --> C2["Weight Group Buffer"]
-    D --> D1["MAC 8×147"]
-    E --> E1["DDR Writer"]
+    A --> A1["c147_board_conv1_axi_top.sv"]
+    A --> A2["c147_board_conv1_axi_lite_regs.sv"]
+    A --> A3["c147_board_conv1_integrated_8x147.sv"]
+    A --> A4["conv147_board_adapter.v"]
+    A --> A5["conv147_sidebands.v"]
+    B --> B1["c147_board_conv_axi_read.sv"]
+    C --> C1["c147_board_conv_image_bank.sv"]
+    C --> C2["c147_board_conv_weight_group_buf.sv"]
+    D --> D1["c147_board_conv_mac_8x147.sv"]
+    E --> E1["c147_board_conv_axi_write_8.sv"]
 ```
 
 將完整加速器分成五個功能區塊，每個區塊負責不同工作，避免將所有功能集中在同一個模組。
@@ -178,27 +178,49 @@ flowchart TD
 | 單次 MAC 結果 | 8 INT32 | 256 bits |
 | 完整輸出 | INT32 CHW，64 × 112 × 112 | 3,211,264 bytes |
 
-## 7. 運算流程（AOV）
+## 7. 活動頂點網路（AOV）
+
+AOV（Activity On Vertex）使用節點表示工作，並以有向邊表示工作之間的先後相依關係。AOV 必須為有向無環圖（DAG），不使用返回前一節點的迴圈箭頭。
+
+### 7.1 整體工作相依
 
 ```mermaid
 flowchart TD
     A([開始]) --> B[設定影像、權重、輸出位址]
     B --> C[啟動卷積]
     C --> D[載入完整影像]
-    D --> E[載入當批權重]
-    E --> F[取得當前視窗]
-    F --> G[平行運算 8 個 Filter]
-    G --> H[寫回 8 個結果]
-    H --> I{本批所有座標完成?}
-    I -->|否| J[移動到下一個座標]
-    J --> F
-    I -->|是| K{8 批全部完成?}
-    K -->|否| L[切換下一批權重]
-    L --> E
-    K -->|是| M[設定 DONE]
-    M --> N([結束])
+    D --> G0[完成 Group 0 運算與寫回]
+    G0 --> G1[完成 Group 1 運算與寫回]
+    G1 --> G2[完成 Group 2 運算與寫回]
+    G2 --> G3[完成 Group 3 運算與寫回]
+    G3 --> G4[完成 Group 4 運算與寫回]
+    G4 --> G5[完成 Group 5 運算與寫回]
+    G5 --> G6[完成 Group 6 運算與寫回]
+    G6 --> G7[完成 Group 7 運算與寫回]
+    G7 --> H[設定 DONE]
+    H --> I([結束])
 ```
 
+每個 Group 節點代表先載入該批 8 個 Filter 的權重，再完成 12,544 個輸出座標的運算與寫回。各批次依序相依，符合目前 FSM 的執行方式。
+
+### 7.2 單一視窗工作相依
+
+```mermaid
+flowchart TD
+    A([開始]) --> B[確認影像已載入]
+    A --> C[確認本批權重已載入]
+    B --> D[設定輸出座標]
+    D --> E[擷取 147 個像素]
+    E --> F[平行乘加運算]
+    C --> F
+    F --> G[取得 8 個 INT32 結果]
+    G --> H[計算 8 個輸出位址]
+    H --> I[寫回 8 筆結果]
+    I --> J[確認 group_done]
+    J --> K([結束])
+```
+
+本圖只描述單一視窗的工作相依關係，沒有迴圈。實際 FSM 會依序處理所有座標與批次；執行上的重複是控制流程，不是 AOV 中的循環相依。
 ## 8. 驗證與限制
 
 | 功能 | 驗證方式 | 已有紀錄 |
@@ -209,4 +231,6 @@ flowchart TD
 | 整體運算週期 | 測試期間 Cycle Count | 197,051 cycles（small 測試） |
 
 目前整合控制器每次只處理一個視窗，等待該視窗的 8 筆結果寫回後才處理下一個，因此 MAC 可連續接受輸入的能力不等於整個系統的實際資料吞吐率。完整輸出運算時間與板級速度應以相應測試為準，不以 small 模擬結果直接代替。
+
+
 
