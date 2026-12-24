@@ -1,33 +1,32 @@
-# ResNet50 Conv1 8×147 – HDL API
+# ResNet50 Conv1 硬體加速器 IP 與 RTL API
 
-本文件說明 PolarFire SoC Icicle Kit 的第一層卷積加速器 HDL 介面，共 10 個檔案（8 個 SystemVerilog、2 個 Verilog）。各檔案分別介紹功能、輸入、輸出、參數、運算方法與使用範例。
+本專案使用 PolarFire SoC Icicle Kit 實作 ResNet50 第一層卷積，採用 8×147 DOTP 平行乘加架構。
 
-CPU 使用 AXI Slave 設定 DDR 位址與啟動運算；AXI Master 負責讀取影像及權重、寫回結果。
+## 硬體架構
 
-## 檔案清單
+```text
+ResNet50 Conv1 Accelerator
+├── conv147_board_adapter.v
+│   └── c147_board_conv1_axi_top.sv
+│       ├── c147_board_conv1_axi_lite_regs.sv
+│       └── c147_board_conv1_integrated_8x147.sv
+│           ├── c147_board_conv_axi_read.sv
+│           ├── c147_board_conv_image_bank.sv
+│           ├── c147_board_conv_weight_group_buf.sv
+│           ├── c147_board_conv_mac_8x147.sv
+│           │   └── c147_board_conv147_dotp_pair（同一個 .sv）
+│           └── c147_board_conv_axi_write_8.sv
+└── conv147_sidebands.v（板級輔助模組）
+```
 
-| 檔案 | 功能 |
-| --- | --- |
-| c147_board_conv1_axi_top.sv | 加速器頂層 |
-| c147_board_conv1_axi_lite_regs.sv | 控制暫存器 |
-| c147_board_conv1_integrated_8x147.sv | 整體流程控制 |
-| c147_board_conv_axi_read.sv | DDR 讀取 |
-| c147_board_conv_image_bank.sv | 影像 Buffer |
-| c147_board_conv_weight_group_buf.sv | 權重 Buffer |
-| c147_board_conv_mac_8x147.sv | 平行卷積運算 |
-| c147_board_conv_axi_write_8.sv | DDR 結果寫回 |
-| conv147_board_adapter.v | 板級介面及 Reset |
-| conv147_sidebands.v | AXI ID 與輔助訊號 |
-
-
----
+以下 API 只列自訂功能相關的控制及資料介面，省略標準匯流排訊號。Method 與 Use Case 仍依照現有 HDL 設計說明。
 
 ## 1. c147_board_conv1_axi_top.sv
 
 
 ### 1. 功能
 
-連接 AXI Slave 控制暫存器與卷積系統，提供 CPU 控制、DDR 讀寫及 IRQ。
+連接 CPU 控制暫存器及卷積控制器，提供 DDR 讀寫與完成通知。
 
 ### 2. Inputs / Outputs
 
@@ -35,26 +34,6 @@ CPU 使用 AXI Slave 設定 DDR 位址與啟動運算；AXI Master 負責讀取�
 | --- | --- | ---: | --- |
 | `clk_accel` | Input | 1 | 加速器時脈 |
 | `rst` | Input | 1 | 高準位同步 Reset |
-| `s_axi_awaddr`, `s_axi_awprot`, `s_axi_awvalid` | Input | 12、3、1 | 控制暫存器寫入 Offset、保護訊號、有效 |
-| `s_axi_awready` | Output | 1 | 接收寫入位址 |
-| `s_axi_wdata`, `s_axi_wstrb`, `s_axi_wvalid` | Input | 32、4、1 | CPU 寫入資料、byte mask、有效 |
-| `s_axi_wready` | Output | 1 | 接收寫入資料 |
-| `s_axi_bresp`, `s_axi_bvalid` | Output | 2、1 | 寫入回應 |
-| `s_axi_bready` | Input | 1 | CPU 接收寫入回應 |
-| `s_axi_araddr`, `s_axi_arprot`, `s_axi_arvalid` | Input | 12、3、1 | 控制暫存器讀取 Offset、保護訊號、有效 |
-| `s_axi_arready` | Output | 1 | 接收讀取位址 |
-| `s_axi_rdata`, `s_axi_rresp`, `s_axi_rvalid` | Output | 32、2、1 | 暫存器資料、回應、有效 |
-| `s_axi_rready` | Input | 1 | CPU 接收讀取資料 |
-| `m_axi_araddr`, `m_axi_arlen`, `m_axi_arsize`, `m_axi_arburst` | Output | 32、8、3、2 | DDR 讀取位址、長度、大小、模式 |
-| `m_axi_arvalid` / `m_axi_arready` | Output / Input | 各 1 | 讀取位址握手 |
-| `m_axi_rdata`, `m_axi_rresp`, `m_axi_rlast`, `m_axi_rvalid` | Input | 32、2、1、1 | DDR 讀取資料、回應、最後一筆、有效 |
-| `m_axi_rready` | Output | 1 | 可接收讀取資料 |
-| `m_axi_awaddr`, `m_axi_awlen`, `m_axi_awsize`, `m_axi_awburst` | Output | 32、8、3、2 | DDR 寫入位址、長度、大小、模式 |
-| `m_axi_awvalid` / `m_axi_awready` | Output / Input | 各 1 | 寫入位址握手 |
-| `m_axi_wdata`, `m_axi_wstrb`, `m_axi_wlast`, `m_axi_wvalid` | Output | 32、4、1、1 | 寫入資料、byte mask、最後一筆、有效 |
-| `m_axi_wready` | Input | 1 | DDR 可接收寫入資料 |
-| `m_axi_bresp`, `m_axi_bvalid` | Input | 2、1 | DDR 寫入回應 |
-| `m_axi_bready` | Output | 1 | 接收寫入回應 |
 | `irq` | Output | 1 | DONE 通知或 ERROR |
 
 ### 3. Parameters
@@ -90,16 +69,6 @@ CPU透過 0x60040008、0x60040010、0x60040018 寫入合法 DMA 位址，再寫 
 | --- | --- | ---: | --- |
 | `clk_accel` | Input | 1 | 加速器時脈 |
 | `rst` | Input | 1 | 高準位同步 Reset |
-| `s_axi_awaddr`, `s_axi_awprot`, `s_axi_awvalid` | Input | 12、3、1 | 控制暫存器寫入 Offset、保護訊號、有效 |
-| `s_axi_awready` | Output | 1 | 接收寫入位址 |
-| `s_axi_wdata`, `s_axi_wstrb`, `s_axi_wvalid` | Input | 32、4、1 | CPU 寫入資料、byte mask、有效 |
-| `s_axi_wready` | Output | 1 | 接收寫入資料 |
-| `s_axi_bresp`, `s_axi_bvalid` | Output | 2、1 | 寫入回應 |
-| `s_axi_bready` | Input | 1 | CPU 接收寫入回應 |
-| `s_axi_araddr`, `s_axi_arprot`, `s_axi_arvalid` | Input | 12、3、1 | 控制暫存器讀取 Offset、保護訊號、有效 |
-| `s_axi_arready` | Output | 1 | 接收讀取位址 |
-| `s_axi_rdata`, `s_axi_rresp`, `s_axi_rvalid` | Output | 32、2、1 | 暫存器資料、回應、有效 |
-| `s_axi_rready` | Input | 1 | CPU 接收讀取資料 |
 | `input_base`, `weight_base`, `output_base` | Output | 各 32 | 設定的 DMA 位址 |
 | `start` | Output | 1 | 啟動脈衝 |
 | `busy`, `done`, `error` | Input | 各 1 | 運算狀態 |
@@ -109,9 +78,10 @@ CPU透過 0x60040008、0x60040010、0x60040018 寫入合法 DMA 位址，再寫 
 
 ### 3. Parameters
 
-AXI4-Lite、32-bit data、12-bit local offset。無可調參數。
+無
 
-#### 暫存器
+
+### 控制暫存器
 
 基底位址：`0x60040000`。Offset 如下。
 
@@ -160,16 +130,6 @@ CONTROL=1 啟動；STATUS bit0=BUSY、bit1=DONE、bit2=ERROR。CONTROL=2 清除 
 | `busy`, `done`, `error` | Output | 各 1 | 運算中、完成、錯誤 |
 | `error_code` | Output | 4 | 錯誤代碼 |
 | `cycle_count` | Output | 32 | 運算區間時脈數 |
-| `m_axi_araddr`, `m_axi_arlen`, `m_axi_arsize`, `m_axi_arburst` | Output | 32、8、3、2 | DDR 讀取位址、長度、大小、模式 |
-| `m_axi_arvalid` / `m_axi_arready` | Output / Input | 各 1 | 讀取位址握手 |
-| `m_axi_rdata`, `m_axi_rresp`, `m_axi_rlast`, `m_axi_rvalid` | Input | 32、2、1、1 | DDR 讀取資料、回應、最後一筆、有效 |
-| `m_axi_rready` | Output | 1 | 可接收讀取資料 |
-| `m_axi_awaddr`, `m_axi_awlen`, `m_axi_awsize`, `m_axi_awburst` | Output | 32、8、3、2 | DDR 寫入位址、長度、大小、模式 |
-| `m_axi_awvalid` / `m_axi_awready` | Output / Input | 各 1 | 寫入位址握手 |
-| `m_axi_wdata`, `m_axi_wstrb`, `m_axi_wlast`, `m_axi_wvalid` | Output | 32、4、1、1 | 寫入資料、byte mask、最後一筆、有效 |
-| `m_axi_wready` | Input | 1 | DDR 可接收寫入資料 |
-| `m_axi_bresp`, `m_axi_bvalid` | Input | 2、1 | DDR 寫入回應 |
-| `m_axi_bready` | Output | 1 | 接收寫入回應 |
 
 ### 3. Parameters
 
@@ -196,7 +156,7 @@ CONTROL=1 啟動；STATUS bit0=BUSY、bit1=DONE、bit2=ERROR。CONTROL=2 清除 
 
 ### 1. 功能
 
-使用 AXI Master 讀取 DDR，將每筆 32-bit 資料交給影像或權重 Buffer。
+依照起始位址與長度讀取 DDR，將每筆 32-bit 資料交給影像或權重 Buffer。
 
 ### 2. Inputs / Outputs
 
@@ -210,18 +170,19 @@ CONTROL=1 啟動；STATUS bit0=BUSY、bit1=DONE、bit2=ERROR。CONTROL=2 清除 
 | `error_code` | Output | 3 | 1 參數錯誤、2 RRESP、3 RLAST |
 | `word_data`, `word_index` | Output | 各 32 | 資料、從 0 開始的 word 編號 |
 | `word_valid` / `word_ready` | Output / Input | 各 1 | Buffer 資料握手 |
-| `m_axi_araddr`, `m_axi_arlen`, `m_axi_arsize`, `m_axi_arburst` | Output | 32、8、3、2 | DDR 讀取位址、長度、大小、模式 |
-| `m_axi_arvalid` / `m_axi_arready` | Output / Input | 各 1 | 讀取位址握手 |
-| `m_axi_rdata`, `m_axi_rresp`, `m_axi_rlast`, `m_axi_rvalid` | Input | 32、2、1、1 | DDR 讀取資料、回應、最後一筆、有效 |
-| `m_axi_rready` | Output | 1 | 可接收讀取資料 |
 
 ### 3. Parameters
 
+無
+
+### 固定規格
+
 固定每 beat 32-bit（4 bytes），INCR Burst，最多 16 beats，且不得跨越 4KB 邊界。
+
 
 ### 4. Method
 
-檢查地址與長度 → 發送 AR → 接收 R 資料 → Buffer ready 時交付資料 → 完成時 DONE=1。
+檢查地址與長度 → 讀取 DDR → Buffer ready 時交付資料 → 更新 word_index → 全部完成後 DONE=1。
 
 ### 5. Use Case
 
@@ -254,7 +215,12 @@ CONTROL=1 啟動；STATUS bit0=BUSY、bit1=DONE、bit2=ERROR。CONTROL=2 清除 
 
 ### 3. Parameters
 
+無
+
+### 固定規格
+
 固定影像 3×224×224、Kernel 7×7、Stride 2、Padding 3（補零）；147 個 RAM bank，每個 1024×8 bits。
+
 
 ### 4. Method
 
@@ -289,7 +255,12 @@ CONTROL=1 啟動；STATUS bit0=BUSY、bit1=DONE、bit2=ERROR。CONTROL=2 清除 
 
 ### 3. Parameters
 
+無
+
+### 固定規格
+
 固定 8 個 Filter × 147 bytes＝1,176 bytes；294 筆 32-bit words，OIHW 順序。
+
 
 ### 4. Method
 
@@ -322,9 +293,14 @@ load_group=0 時，先載入 Filter 0～7 的權重；完成後 weight_data 最�
 
 ### 3. Parameters
 
+無
+
+### 固定規格
+
 固定 8 個 Filter，每個 147 個乘積；147 項補 1 個零供 DOTP 成對運算。8 級暫存 pipeline（DOTP + 7 級加法樹）。CONV147_PORTABLE 為模擬用條件編譯。
 
-#### 同檔案內的 DOTP 子模組
+
+### 同檔案內的 DOTP 子模組
 
 `c147_board_conv147_dotp_pair` 接收 `clk`（1 bit）、`x0`、`x1`、`w0`、`w1`（各 signed INT8），輸出 `pair_sum`（signed 17-bit），為兩組乘積加總。硬體使用 MACC_PA，portable 模擬使用乘加運算。
 
@@ -356,20 +332,19 @@ load_group=0 時，先載入 Filter 0～7 的權重；完成後 weight_data 最�
 | `write_offset` | Input | 176 | 8 個 22-bit byte offset |
 | `write_data` | Input | 256 | 8 個 INT32 結果 |
 | `group_done`, `write_error` | Output | 各 1 | 8 筆完成、寫入錯誤 |
-| `m_axi_awaddr`, `m_axi_awlen`, `m_axi_awsize`, `m_axi_awburst` | Output | 32、8、3、2 | DDR 寫入位址、長度、大小、模式 |
-| `m_axi_awvalid` / `m_axi_awready` | Output / Input | 各 1 | 寫入位址握手 |
-| `m_axi_wdata`, `m_axi_wstrb`, `m_axi_wlast`, `m_axi_wvalid` | Output | 32、4、1、1 | 寫入資料、byte mask、最後一筆、有效 |
-| `m_axi_wready` | Input | 1 | DDR 可接收寫入資料 |
-| `m_axi_bresp`, `m_axi_bvalid` | Input | 2、1 | DDR 寫入回應 |
-| `m_axi_bready` | Output | 1 | 接收寫入回應 |
 
 ### 3. Parameters
 
+無
+
+### 固定規格
+
 固定一次接受 8 筆 INT32，共 32 bytes；每筆獨立 AXI 32-bit 單 beat 寫入。
+
 
 ### 4. Method
 
-接收 8 組 offset/data → 依序送出 AW 與 W → 等待 B 回應 → 下一筆 → 8 筆成功後 group_done 脈衝。
+接收並保存 8 組 offset/data → 逐筆計算 DDR 位址、寫入並等待成功回應 → 8 筆均完成後 group_done 脈衝。
 
 ### 5. Use Case
 
@@ -390,28 +365,12 @@ load_group=0 時，先載入 Filter 0～7 的權重；完成後 weight_data 最�
 | `clk_accel` | Input | 1 | 加速器時脈 |
 | `reset_n` | Input | 1 | 低準位板級 Reset |
 | `pll_lock` | Input | 1 | PLL 時脈鎖定狀態 |
-| `s_axi_awaddr`, `s_axi_araddr` | Input | 各 32 | CPU 寫入、讀取地址 |
-| `s_axi_awprot`, `s_axi_arprot` | Input | 各 3 | AXI 保護訊號 |
-| `s_axi_awvalid`, `s_axi_wvalid`, `s_axi_arvalid` | Input | 各 1 | 控制請求有效 |
-| `s_axi_awready`, `s_axi_wready`, `s_axi_arready` | Output | 各 1 | 控制請求可接收 |
-| `s_axi_wdata`, `s_axi_wstrb` | Input | 32、4 | CPU 寫入資料及 byte mask |
-| `s_axi_bresp`, `s_axi_bvalid`, `s_axi_rdata`, `s_axi_rresp`, `s_axi_rvalid` | Output | 2、1、32、2、1 | CPU 讀寫回應及資料 |
-| `s_axi_bready`, `s_axi_rready` | Input | 各 1 | CPU 接收回應 |
 | `irq` | Output | 1 | 加速器中斷通知 |
-| `m_axi_araddr`, `m_axi_arlen`, `m_axi_arsize`, `m_axi_arburst` | Output | 32、8、3、2 | DDR 讀取請求 |
-| `m_axi_arvalid` / `m_axi_arready` | Output / Input | 各 1 | DDR 讀取地址握手 |
-| `m_axi_rdata`, `m_axi_rresp`, `m_axi_rlast`, `m_axi_rvalid` | Input | 32、2、1、1 | DDR 回傳資料 |
-| `m_axi_rready` | Output | 1 | 可接收 DDR 資料 |
-| `m_axi_awaddr`, `m_axi_awlen`, `m_axi_awsize`, `m_axi_awburst` | Output | 32、8、3、2 | DDR 寫入請求 |
-| `m_axi_awvalid` / `m_axi_awready` | Output / Input | 各 1 | DDR 寫入地址握手 |
-| `m_axi_wdata`, `m_axi_wstrb`, `m_axi_wlast`, `m_axi_wvalid` | Output | 32、4、1、1 | DDR 寫入資料 |
-| `m_axi_wready` | Input | 1 | DDR 可接收資料 |
-| `m_axi_bresp`, `m_axi_bvalid` | Input | 2、1 | DDR 寫入回應 |
-| `m_axi_bready` | Output | 1 | 可接收寫入回應 |
 
 ### Parameters
 
-無可調參數。板級控制地址為 32-bit，內部控制地址為 12-bit。
+無
+
 
 ### Method
 
@@ -428,36 +387,27 @@ CPU 對已映射的 0x60040008 進行寫入時，adapter 將低 12-bit 0x008 送
 
 ### 功能
 
-處理 AXI 介面額外的 ID，讓讀取及寫入回應 ID 對應已接收的請求。其餘本加速器未使用的 AXI 輔助訊號集中接到 unused_response。
+板級輔助模組，處理傳輸識別編號與未使用的介面輔助訊號，本身不參與卷積運算。
 
 ### Inputs / Outputs
 
 | 訊號 | 方向 | 位元數 | 功能 |
 | --- | --- | ---: | --- |
 | `clk` | Input | 1 | 時脈 |
-| `awid`, `arid` | Input | 各 9 | CPU 寫入及讀取 ID |
-| `awvalid`, `awready`, `arvalid`, `arready` | Input | 各 1 | 地址握手 |
-| `bid`, `rid` | Output | 各 9 | 對應寫入、讀取回應 ID |
-| `awlen`, `arlen` | Input | 各 8 | AXI 傳輸長度 |
-| `awsize`, `arsize` | Input | 各 3 | 傳輸大小 |
-| `awburst`, `arburst`, `awlock`, `arlock` | Input | 各 2 | 傳輸與鎖定輔助訊號 |
-| `awcache`, `arcache`, `awqos`, `arqos`, `awregion`, `arregion` | Input | 各 4 | AXI 輔助訊號 |
-| `awuser`, `aruser`, `wuser`, `wlast` | Input | 各 1 | User 與最後一筆訊號 |
-| `master_bid`, `master_rid` | Input | 各 3 | Master 回應 ID |
-| `master_buser`, `master_ruser` | Input | 各 1 | Master User 回應 |
 | `unused_response` | Output | 1 | 未使用訊號的 XOR 結果（非運算狀態） |
 
 ### Parameters
 
-無可調參數。控制端 ID 9-bit；適用於目前單筆 outstanding 的 AXI 控制介面。
+無
+
 
 ### Method
 
-AWVALID 與 AWREADY 同時為 1 時，記錄 AWID 到 BID；ARVALID 與 ARREADY 同時為 1 時，記錄 ARID 到 RID。ID 暫存器沒有 Reset，需在對應地址握手之後才使用回應 ID。
+當控制端接收讀寫請求時記錄對應 ID，供回應使用。其餘未使用的輔助訊號集中以 XOR 輸出；ID 暫存器無 Reset，須在相應握手後使用。
 
 ### Use Case
 
-當 CPU 寫入地址握手且 AWID=5，模組記錄 BID=5，供對應寫入回應使用。
+例如控制端接收 ID=5 的寫入請求，該筆回應使用相同的 ID=5，使請求與回應對應。
 
 
 ---
@@ -465,3 +415,4 @@ AWVALID 與 AWREADY 同時為 1 時，記錄 AWID 到 BID；ARVALID 與 ARREADY 
 ## 驗證說明
 
 使用範例為介面功能示意，非此次重新執行的測試。先前 ModelSim portable small 整合測試已通過 39,984 筆 DDR 讀取及 256 筆 INT32 寫入比對（197,051 cycles，0 errors、0 warnings）。此結果不代表完整影像或實體板卡驗證。
+
