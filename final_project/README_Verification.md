@@ -272,16 +272,16 @@ FPGA 加速：
 
 ## 10. 實際測試截圖
 
-以下截圖為實際板測的佐證。上傳 GitHub 時，請將原始三張截圖放入與本 README 同一層的 `images/` 資料夾，並保留檔名。
+以下截圖為實際板測的佐證，圖片放在與本 README 同一層的 `images/` 資料夾。
 
 ### 第一層 FPGA 卷積測試
 
-![第一層 FPGA 卷積測試](images/螢幕擷取畫面%202026-12-31%20000659.webp)
+![第一層 FPGA 卷積測試](images/conv1_verification.webp)
 
 ### CPU 與 FPGA 第一層效能比較
 
-![CPU 與 FPGA 第一層效能比較](images/螢幕擷取畫面%202026-12-31%20000720.webp)
+![CPU 與 FPGA 第一層效能比較](images/conv1_performance.webp)
 
 ### 完整 ResNet50 五輪推論效能比較
 
-![完整 ResNet50 五輪推論效能比較](images/螢幕擷取畫面%202026-12-31%20011626.webp)
+![完整 ResNet50 五輪推論效能比較](images/resnet50_performance.webp)
