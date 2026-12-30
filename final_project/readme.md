@@ -14,7 +14,7 @@ ResNet50 是一種用於影像辨識的神經網路。本專案選擇加速第�
 | 硬體語言 | SystemVerilog |
 | 加速對象 | ResNet50 Conv1 |
 | 運算架構 | 8×147 DOTP |
-| 加速器設定時脈 | 65 MHz |
+| 加速器設定時脈 | 60 MHz |
 
 ## 2. 演算法
 
@@ -88,7 +88,7 @@ AXI Slave 負責讓 CPU 設定地址、啟動運算及查看狀態；AXI Master 
 | `conv_mac_8x147` | 平行卷積乘加運算 |
 | `conv_axi_write_8` | 寫回 8 個卷積結果 |
 
-### 運算流程（AOV）
+### 運算流程（Flowchart）
 
 ```mermaid
 flowchart TD
@@ -140,7 +140,7 @@ PASS: AXI slave + read + buffer + MAC + write suite
 Errors: 0, Warnings: 0
 ```
 
-此次為小規模輸出測試，完整 112×112×64 輸出及真實影像模型仍需驗證。
+上述為 ModelSim 小規模測試。後續已完成完整板上測試，真實 ResNet50 INT8 卷積的 802,816 個輸出全部正確。
 
 ### Libero 整板合成結果
 
@@ -158,16 +158,50 @@ Errors: 0, Warnings: 0
 
 | 項目 | 結果 |
 |---|---|
-| 純軟體 Conv1 執行時間 | 待測量 |
-| FPGA Conv1 執行時間 | 待測量 |
-| 加速倍數 | 待計算 |
-| 功耗 | 待測量 |
+| 純軟體 Conv1 執行時間（C、單核心） | 3749.899 ms |
+| FPGA Conv1 執行時間 | 236.857 ms |
+| Conv1 加速倍數 | 15.832× |
+| 整板設計功耗（SmartPower 估算） | 2348.603 mW |
 
-上板後以相同輸入資料比較純軟體與硬體的卷積結果及執行時間。
+完整模型推論（ONNX Runtime、單執行緒，各測試五次）：
+
+| 項目 | 平均結果 |
+|---|---:|
+| CPU ResNet50 | 29763.720 ms |
+| FPGA 加速 ResNet50 | 29611.760 ms |
+| 節省時間 | 151.960 ms |
+| 加速倍數 | 1.005132× |
+| 推論時間減少 | 0.5106% |
+
+第一層單獨測試與完整模型使用不同的軟體基準。因為其餘網路仍由 CPU 運算，所以完整模型的加速倍率較小。SmartPower 是工具估算，不是實際板上功耗量測。
+
+![第一層效能比較](images/conv1_performance.webp)
+
+![完整模型效能比較](images/resnet50_performance.webp)
+
+### 上板及時序驗證
+
+- 60 MHz 時序域 Worst Setup Slack：+0.544 ns。
+- Setup / Hold：PASS；FlashPro 燒錄：PASS。
+- Linux Driver、真實 ResNet50 Conv1：802,816 個輸出皆正確，FAIL = 0。
+- 同一張影像的完整模型 Top-1 與 Top-5 分類順序一致（並非整個資料集的準確率測試）。
+
+![FPGA 卷積驗證](images/conv1_verification.webp)
+
+詳細數據見 [README_Verification.md](README_Verification.md)。
 
 ## 6. Linux Driver
 
-預計由 Linux 驅動程式準備 DDR 資料、設定硬體暫存器、啟動加速器並等待運算完成，最後讀回結果。目前 Driver 尚未完成。
+已完成 Linux Driver（`conv1.ko`）。Application 負責將影像與權重放進 DDR，Driver 負責設定硬體暫存器、啟動 FPGA 並等待 DONE，最後由 Application 讀回結果。
+
+| API | 功能 |
+|---|---|
+| `CONV1_GET_INFO` | 讀取硬體 ID、狀態及時脈數 |
+| `CONV1_RUN` | 啟動卷積並等待完成 |
+
+Driver 使用 `/dev/conv1`、ioctl 與 Polling，未使用中斷。DDR 資料放在板上 Device Tree 預留的 Non-Cached Buffer（`0xC8000000`）。
+
+程式碼：[driver/](driver/)
 
 ## 7. 執行方式
 
@@ -179,6 +213,17 @@ Errors: 0, Warnings: 0
 
 Libero 工程的 Root 為 `MPFS_ICICLE_KIT_BASE_DESIGN`，依序執行 Synthesize、Place and Route 與 Verify Timing。
 
+已完成配置的 Icicle Kit 上，可執行以下指令（先確認 Driver 尚未載入）：
+
+```bash
+cd /root
+insmod conv1.ko
+./test_driver
+./test_resnet_conv1
+```
+
+完整模型執行方式及 Runtime 設定見 [實際操作](README_Verification.md#8-實際操作)。
+
 ## 8. 專案進度
 
 | 項目 | 狀態 |
@@ -188,20 +233,28 @@ Libero 工程的 Root 為 `MPFS_ICICLE_KIT_BASE_DESIGN`，依序執行 Synthesiz
 | RTL 小規模整合模擬 | 完成 |
 | Libero SmartDesign 整合 | 完成 |
 | 整板 Synthesis | 完成 |
-| 整板 P&R 與時序驗證 | 待驗證 |
-| Linux Driver | 待完成 |
-| 實際上板與加速測試 | 待完成 |
+| 整板 P&R 與時序驗證 | 完成 |
+| Linux Driver | 完成 |
+| 實際上板與加速測試 | 完成 |
+| 真實 ResNet50 完整推論 | 完成 |
 
 ## 9. 檔案
 
-```text
-AXI_Slave_8x147/
-├── rtl/             SystemVerilog 硬體模組
-├── sim/             Testbench
-├── run_slave.do     AXI Slave 模擬
-├── run_system.do    系統整合模擬
-└── README.md        專案說明
-```
+| 資料夾 / 檔案 | 功能 |
+|---|---|
+| [rtl/](rtl/) | RTL API 與設計說明 |
+| [rtl/source/](rtl/source/) | Libero 中使用的 10 個 HDL 原始檔 |
+| [driver/](driver/) | Linux Driver、ioctl 定義與 Makefile |
+| [test/](test/) | FPGA、CPU、Driver、真實模型及效能測試程式 |
+| [software/](software/) | 模型分割、INT8 量化、CPU/FPGA 推論程式 |
+| [README_Verification.md](README_Verification.md) | 完整板測、PPA 與執行紀錄 |
+| [images/](images/) | 實際測試截圖 |
+
+### 程式碼說明
+
+RTL 原始檔取自本專案 Libero 工程。Driver、測試與軟體為依先前成功板測的流程整理的可重現版本，並非從板子逐字取回的原檔；本次整理後尚未重新上板測試。上方的實測數據是先前已完成的板測紀錄。
+
+本資料夾不包含整個 Libero Reference Design、Linux Kernel、ONNX Runtime 函式庫、模型或影像資料。重新編譯及測試前需先準備這些原有環境，並確認 DDR 預留區域、硬體版本及暫存器地址相符。測試應單獨執行，勿同時操作同一個 DDR Buffer。
 
 ## 參考資料
 
