@@ -3,7 +3,19 @@
 本文件說明 PolarFire SoC Icicle Kit 的第一層卷積加速器 HDL 介面，共 10 個檔案（8 個 SystemVerilog、2 個 Verilog）。各檔案分別介紹功能、輸入、輸出、參數、運算方法與使用範例。
 
 CPU 使用 AXI Slave 設定 DDR 位址與啟動運算；AXI Master 負責讀取影像及權重、寫回結果。以下主要列出本設計的功能訊號，省略標準 AXI 匯流排腳位。所有方向均以各模組為基準。
-
+```mermaid
+flowchart TD
+    A[FPGA Hardware] --> B[conv147_board_adapter]
+    A --> C[conv147_sidebands]
+    B --> D[c147_board_conv1_axi_top]
+    D --> E[c147_board_conv1_axi_lite_regs]
+    D --> F[c147_board_conv1_integrated_8x147]
+    F --> G[c147_board_conv_axi_read]
+    F --> H[c147_board_conv_image_bank]
+    F --> I[c147_board_conv_weight_group_buf]
+    F --> J[c147_board_conv_mac_8x147]
+    F --> K[c147_board_conv_axi_write_8]
+```
 ## 檔案清單
 
 | 檔案 | 功能 |
