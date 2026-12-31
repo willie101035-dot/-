@@ -136,8 +136,6 @@ flowchart TD
     J --> L[c147_board_conv147_dotp_pair]
 ```
 
-DOTP Pair 是 MAC 檔案內的子模組，不是額外的 HDL 檔案。上圖依模組階層拆分，箭頭代表包含關係，而不是資料流。
-
 </details>
 
 ### 2.3 演算法
