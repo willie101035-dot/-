@@ -118,26 +118,6 @@ ResNet50 是影像分類的神經網路。第一層卷積需對每個輸出位�
 
 ### 2.2 Breakdown
 
-```mermaid
-flowchart TD
-    A[ResNet50 Conv1] --> B[開發平台]
-    A --> C[Application]
-    A --> D[Linux Driver]
-    A --> E[FPGA]
-    B --> B1[Icicle Kit]
-    B --> B2[RISC-V CPU]
-    B --> B3[DDR]
-    C --> C1[prepare_conv1.py]
-    C --> C2[resnet50_app.cpp]
-    C --> C3[ONNX Runtime]
-    D --> D1[conv1.c]
-    D --> D2[conv1_ioctl.h]
-    D --> D3[conv1.ko]
-    E --> E1[AXI Slave]
-    E --> E2[AXI Master]
-    E --> E3[Conv1 Accelerator]
-```
-
 <details>
 <summary>Conv1 Accelerator 內部的 Breakdown</summary>
 
