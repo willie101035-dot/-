@@ -77,6 +77,14 @@ CPU透過 0x60040008、0x60040010、0x60040018 寫入合法 DMA 位址，再寫 
 | `cycle_count` | Input | 32 | 運算週期 |
 | `irq` | Output | 1 | DONE 或 ERROR 通知 |
 
+error_code	說明
+0	無錯誤
+1	DDR 起始位址未正確對齊
+2	DDR 讀取位址或長度設定錯誤
+3	DDR 讀取回應錯誤（RRESP）
+4	DDR 最後一筆讀取資料訊號錯誤（RLAST）
+5	DDR 寫入錯誤
+
 ### 3. Parameters
 
 無。
