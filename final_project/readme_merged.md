@@ -264,6 +264,7 @@ AOV 表示運算相依關係，不畫迴圈。每個節點為一項工作。
 
 ```mermaid
 flowchart TD
+    H[start] -- A
     A[Input Image] --> B[Prefix ONNX]
     B --> C[INT8 Quantization]
     W[INT8 Weight] --> D[FPGA Conv1]
