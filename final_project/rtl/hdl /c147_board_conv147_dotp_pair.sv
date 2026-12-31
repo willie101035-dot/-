@@ -1,4 +1,3 @@
-```vhdl
 `timescale 1ns/1ps
 // INT8 pair. Registered output on both paths. Use CONV147_PORTABLE only
 // for simulation without the Microchip PolarFire model library.
