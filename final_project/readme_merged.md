@@ -294,7 +294,6 @@ flowchart TD
     I --> J[DONE]
 ```
 
-此圖表示資料相依性，不代表影像與權重必須同時從 DDR 讀取；實際設計共用 Reader，依 FSM 順序讀取。8 批與各座標的重複運算由 FSM 負責。
 
 </details>
 
