@@ -165,4 +165,3 @@ module c147_board_conv_mac_8x147 (
         assign result[32*ch +: 32] = {{8{s7[0][23]}}, s7[0]};
     end
 endmodule
-```
