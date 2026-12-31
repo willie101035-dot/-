@@ -226,7 +226,7 @@ stateDiagram-v2
 
 </details>
 
-### 3.3 Timespec
+### 3.3 msc
 
 以下為真實 ResNet50 Conv1 板測的整體時序示意，起點與各模組內部動作位置不是量測波形。
 
