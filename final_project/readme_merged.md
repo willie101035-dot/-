@@ -264,15 +264,15 @@ AOV 表示運算相依關係，不畫迴圈。每個節點為一項工作。
 
 ```mermaid
 flowchart TD
-    H[start] -- A
-    A[Input Image] --> B[Prefix ONNX]
-    B --> C[INT8 Quantization]
-    W[INT8 Weight] --> D[FPGA Conv1]
-    C --> D
-    D --> E[FP32 Dequantization]
-    E --> F[Suffix ONNX]
-    F --> G[Softmax]
-    G --> H[Top-5]
+    A[start] --> B[input]
+    B[Input Image] --> C[Prefix ONNX]
+    C --> D[INT8 Quantization]
+    H[INT8 Weight] --> E[FPGA Conv1]
+    D --> E
+    E --> F[FP32 Dequantization]
+    F --> G[Suffix ONNX]
+    G --> H[Softmax]
+    H --> I[Top-5]
 ```
 
 <details>
