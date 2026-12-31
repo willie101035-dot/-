@@ -267,7 +267,9 @@ flowchart TD
     A[start] --> B[input]
     B[Input Image] --> C[Prefix ONNX]
     C --> D[INT8 Quantization]
-    H[INT8 Weight] --> E[FPGA Conv1]
+    J[INT8 Weight] --> E[FPGA Conv1]
+    A --> J
+    J --> E
     D --> E
     E --> F[FP32 Dequantization]
     F --> G[Suffix ONNX]
