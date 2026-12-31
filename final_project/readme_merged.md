@@ -201,20 +201,6 @@ flowchart LR
 
 ### 3.2 FSM
 
-系統由 Application 啟動 Driver，硬體運算完成後回傳 DONE。
-
-```mermaid
-flowchart TD
-    A([開始]) --> B[準備影像與權重]
-    B --> C[Driver 啟動 FPGA]
-    C --> D[等待 DONE]
-    D --> E{ERROR?}
-    E -- 否 --> F[讀回結果]
-    E -- 是 --> H[回報錯誤]
-    F --> G([結束])
-    H --> G
-```
-
 <details>
 <summary>Conv1 Accelerator 內部 FSM</summary>
 
